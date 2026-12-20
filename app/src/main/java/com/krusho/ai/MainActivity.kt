@@ -3,11 +3,12 @@ package com.krusho.ai
 
 import android.app.Activity
 import android.os.Bundle
-import android.content.Intent
-import android.net.Uri
 import android.graphics.Color
 import android.view.Gravity
+import android.view.View
 import android.widget.*
+import android.content.Intent
+import android.net.Uri
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
@@ -23,8 +24,12 @@ class MainActivity : Activity() {
 
     private external fun nativeGetStatus(): String
     private external fun nativeLoadModel(path: String): Boolean
+    private external fun nativeGenerate(prompt: String): String
 
     private lateinit var status: TextView
+    private lateinit var chat: LinearLayout
+    private lateinit var input: EditText
+
     private val worker = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,22 +37,21 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setPadding(24, 24, 24, 24)
+        root.setPadding(20, 20, 20, 20)
         root.setBackgroundColor(Color.rgb(18, 18, 18))
 
         val title = TextView(this)
         title.text = "KRUSHO AI"
-        title.textSize = 28f
-        title.setTextColor(Color.WHITE)
+        title.textSize = 26f
         title.gravity = Gravity.CENTER
+        title.setTextColor(Color.WHITE)
         root.addView(title)
 
         status = TextView(this)
         status.text = nativeGetStatus()
-        status.textSize = 16f
+        status.textSize = 14f
         status.setTextColor(Color.GREEN)
         status.gravity = Gravity.CENTER
-        status.setPadding(10, 30, 10, 30)
         root.addView(status)
 
         val choose = Button(this)
@@ -61,7 +65,21 @@ class MainActivity : Activity() {
             startActivityForResult(intent, PICK_MODEL)
         }
 
-        val input = EditText(this)
+        val scroll = ScrollView(this)
+        chat = LinearLayout(this)
+        chat.orientation = LinearLayout.VERTICAL
+        scroll.addView(chat)
+
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        input = EditText(this)
         input.hint = "Напиши сообщение..."
         input.setTextColor(Color.WHITE)
         input.setHintTextColor(Color.GRAY)
@@ -72,17 +90,46 @@ class MainActivity : Activity() {
         root.addView(send)
 
         send.setOnClickListener {
-            Toast.makeText(
-                this,
-                "Генерацию ответов подключим следующим шагом.",
-                Toast.LENGTH_SHORT
-            ).show()
+            val message = input.text.toString().trim()
+
+            if (message.isEmpty()) return@setOnClickListener
+
+            addMessage("Ты: $message")
+            input.text.clear()
+
+            send.isEnabled = false
+            addMessage("Krusho AI: думаю...")
+
+            worker.execute {
+                val answer = try {
+                    nativeGenerate(message)
+                } catch (e: Exception) {
+                    "Ошибка: ${e.message}"
+                }
+
+                runOnUiThread {
+                    if (chat.childCount > 0) {
+                        chat.removeViewAt(chat.childCount - 1)
+                    }
+                    addMessage("Krusho AI: $answer")
+                    send.isEnabled = true
+                }
+            }
         }
 
         setContentView(root)
     }
 
-    @Deprecated("Используется для выбора файла модели")
+    private fun addMessage(message: String) {
+        val text = TextView(this)
+        text.text = message
+        text.textSize = 16f
+        text.setTextColor(Color.WHITE)
+        text.setPadding(12, 12, 12, 12)
+        chat.addView(text)
+    }
+
+    @Deprecated("Используется для выбора модели")
     override fun onActivityResult(
         requestCode: Int,
         resultCode: Int,
@@ -93,23 +140,17 @@ class MainActivity : Activity() {
         if (requestCode != PICK_MODEL || resultCode != RESULT_OK) return
 
         val uri: Uri = data?.data ?: return
-
         status.text = "Копирование модели..."
-        
+
         worker.execute {
             try {
                 val modelFile = File(filesDir, "model.gguf")
 
-                contentResolver.openInputStream(uri).use { input ->
-                    requireNotNull(input) { "Не удалось открыть файл" }
-
+                contentResolver.openInputStream(uri).use { stream ->
+                    requireNotNull(stream)
                     FileOutputStream(modelFile).use { output ->
-                        input.copyTo(output)
+                        stream.copyTo(output)
                     }
-                }
-
-                runOnUiThread {
-                    status.text = "Загружаю модель в память..."
                 }
 
                 val loaded = nativeLoadModel(modelFile.absolutePath)
@@ -118,10 +159,9 @@ class MainActivity : Activity() {
                     status.text = if (loaded) {
                         "Модель загружена! Krusho AI готов."
                     } else {
-                        "Не удалось загрузить модель. Проверь GGUF-файл и память телефона."
+                        "Ошибка загрузки модели."
                     }
                 }
-
             } catch (e: Exception) {
                 runOnUiThread {
                     status.text = "Ошибка: ${e.message}"
