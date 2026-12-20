@@ -1,11 +1,8 @@
 
 #include <jni.h>
 #include <string>
-#include <android/log.h>
 #include <mutex>
 #include "llama.h"
-
-#define LOG_TAG "KrushoAI"
 
 static llama_model* model = nullptr;
 static llama_context* context = nullptr;
@@ -68,9 +65,6 @@ Java_com_krusho_ai_MainActivity_nativeLoadModel(
     llama_model_params model_params =
         llama_model_default_params();
 
-    model_params.use_mmap = true;
-    model_params.use_mlock = false;
-
     model = llama_model_load_from_file(
         path,
         model_params
@@ -104,4 +98,3 @@ Java_com_krusho_ai_MainActivity_nativeLoadModel(
 
     return JNI_TRUE;
 }
-
