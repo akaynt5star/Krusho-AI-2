@@ -7,7 +7,6 @@ set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
 set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
 set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
-set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
 set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -25,6 +24,15 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(llama_cpp)
 
+FetchContent_GetProperties(
+    llama_cpp
+    SOURCE_DIR LLAMA_CPP_SOURCE_DIR
+)
+
+if(NOT EXISTS "${LLAMA_CPP_SOURCE_DIR}/include/llama.h")
+    message(FATAL_ERROR "llama.h not found in llama.cpp source")
+endif()
+
 add_library(
     krusho
     SHARED
@@ -34,7 +42,8 @@ add_library(
 target_include_directories(
     krusho
     PRIVATE
-    "${llama_cpp_SOURCE_DIR}/include"
+    "${LLAMA_CPP_SOURCE_DIR}/include"
+    "${LLAMA_CPP_SOURCE_DIR}/ggml/include"
 )
 
 target_link_libraries(
