@@ -1,7 +1,7 @@
 
 cmake_minimum_required(VERSION 3.22.1)
 
-project("krusho-ai")
+project("krusho")
 
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
@@ -21,13 +21,13 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(llama_cpp)
 
 add_library(
-    native-lib
+    krusho
     SHARED
     native-lib.cpp
 )
 
 target_link_libraries(
-    native-lib
+    krusho
     PRIVATE
     llama
     android
